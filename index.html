@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Status</title>
+
+    <style>
+      :root {
+        color-scheme: light dark;
+
+        --page-bg: #f7f8fa;
+        --surface: #ffffff;
+        --border: #dfe1e6;
+        --border-subtle: #ebecf0;
+
+        --text: #172b4d;
+        --text-secondary: #6b778c;
+
+        --green: #216e4e;
+        --yellow: #b36b00;
+        --blue: #0052cc;
+        --red: #ae2e24;
+
+        --history-operational: #57d9a3;
+        --history-degraded: #f5cd62;
+        --history-maintaining: #4c9aff;
+        --history-outage: #ef5c5c;
+
+        --latency: #4c9aff;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 40px;
+
+        background: var(--page-bg);
+        color: var(--text);
+
+        font-family:
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          Arial,
+          sans-serif;
+
+        transition:
+          background-color 0.2s ease,
+          color 0.2s ease;
+      }
+
+      #status-container {
+        width: 100%;
+        max-width: 760px;
+        margin: 0 auto;
+      }
+
+      #status-page {
+        width: 100%;
+      }
+
+      #status-title {
+        margin-bottom: 24px;
+      }
+
+      #status-title-h1 {
+        margin: 0;
+
+        font-size: 24px;
+        line-height: 1.3;
+        font-weight: 600;
+      }
+
+      #status-title-p {
+        margin: 6px 0 0;
+
+        color: var(--text-secondary);
+        font-size: 13px;
+      }
+
+      .overall-status {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+
+        margin-bottom: 16px;
+        padding: 16px 20px;
+
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+
+      #overall-status-dot {
+        width: 10px;
+        height: 10px;
+
+        flex: 0 0 auto;
+
+        border-radius: 50%;
+        background: var(--green);
+      }
+
+      #overall-status-content {
+        min-width: 0;
+      }
+
+      #overall-status-title {
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      #overall-status-message {
+        margin-top: 3px;
+
+        color: var(--text-secondary);
+        font-size: 12px;
+      }
+
+      .overall-status.degraded #overall-status-dot {
+        background: var(--yellow);
+      }
+
+      .overall-status.maintaining #overall-status-dot {
+        background: var(--blue);
+      }
+
+      .overall-status.not-operational #overall-status-dot {
+        background: var(--red);
+      }
+
+      #message-board {
+        margin-bottom: 16px;
+        padding: 16px 20px;
+
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+
+      #message-board-title {
+        margin-bottom: 6px;
+
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      #message-board-message {
+        color: var(--text-secondary);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .status-group {
+        overflow: hidden;
+
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+
+        transition:
+          background-color 0.2s ease,
+          border-color 0.2s ease;
+      }
+
+      .status-group + .status-group {
+        margin-top: 16px;
+      }
+
+      .status-header {
+        padding: 16px 20px;
+
+        border-bottom: 1px solid var(--border);
+
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .status-row {
+        padding: 16px 20px;
+
+        border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .status-row:last-child {
+        border-bottom: 0;
+      }
+
+      .status-main {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+
+        gap: 20px;
+      }
+
+      .status-name {
+        font-size: 14px;
+        font-weight: 500;
+      }
+
+      .status-description {
+        margin-top: 4px;
+
+        color: var(--text-secondary);
+        font-size: 12px;
+      }
+
+      .status-indicator {
+        flex: 0 0 auto;
+
+        font-size: 12px;
+        font-weight: 600;
+        text-align: right;
+      }
+
+      .operational {
+        color: var(--green);
+      }
+
+      .degraded {
+        color: var(--yellow);
+      }
+
+      .maintaining {
+        color: var(--blue);
+      }
+
+      .not-operational {
+        color: var(--red);
+      }
+
+      .history {
+        display: flex;
+
+        height: 28px;
+        margin-top: 13px;
+
+        gap: 3px;
+      }
+
+      .history-bar {
+        flex: 1;
+        min-width: 2px;
+
+        border-radius: 2px;
+        background: var(--history-operational);
+      }
+
+      .history-bar.degraded {
+        background: var(--history-degraded);
+      }
+
+      .history-bar.maintaining {
+        background: var(--history-maintaining);
+      }
+
+      .history-bar.not-operational {
+        background: var(--history-outage);
+      }
+
+      .time-axis {
+        display: flex;
+        justify-content: space-between;
+
+        margin-top: 6px;
+
+        color: var(--text-secondary);
+        font-size: 10px;
+      }
+
+      .latency {
+        margin-top: 13px;
+      }
+
+      .latency-chart {
+        display: flex;
+        align-items: flex-end;
+
+        height: 48px;
+
+        gap: 3px;
+      }
+
+      .latency-bar {
+        flex: 1;
+        min-width: 2px;
+
+        background: var(--latency);
+        border-radius: 2px 2px 0 0;
+      }
+
+      .latency-axis {
+        display: flex;
+        justify-content: space-between;
+
+        margin-top: 6px;
+
+        color: var(--text-secondary);
+        font-size: 10px;
+      }
+
+      .latency-label {
+        margin-top: 6px;
+
+        color: var(--text-secondary);
+        font-size: 11px;
+      }
+
+      #updated {
+        margin-top: 16px;
+
+        color: var(--text-secondary);
+        font-size: 11px;
+        text-align: right;
+      }
+
+      @media (max-width: 600px) {
+        body {
+          padding: 24px 16px;
+        }
+
+        .status-main {
+          gap: 12px;
+        }
+
+        .status-indicator {
+          white-space: nowrap;
+        }
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page-bg: #101214;
+          --surface: #181a1f;
+
+          --border: #30343b;
+          --border-subtle: #272b31;
+
+          --text: #e6e8eb;
+          --text-secondary: #9da4ae;
+
+          --green: #57d9a3;
+          --yellow: #f5cd62;
+          --blue: #4c9aff;
+          --red: #ef5c5c;
+
+          --history-operational: #36b37e;
+          --history-degraded: #d9a441;
+          --history-maintaining: #4c9aff;
+          --history-outage: #ef5c5c;
+
+          --latency: #4c9aff;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <main id="status-container">
+      <div id="status-title">
+        <h1 id="status-title-h1">Status</h1>
+        <p id="status-title-p">System status and service availability</p>
+      </div>
+
+      <div id="overall-status" class="overall-status">
+        <div id="overall-status-dot" aria-hidden="true"></div>
+
+        <div id="overall-status-content">
+          <div id="overall-status-title">All systems operational</div>
+          <div id="overall-status-message">
+            No known issues are currently affecting our services.
+          </div>
+        </div>
+      </div>
+
+      <div id="message-board">
+        <div id="message-board-title">Current message</div>
+
+        <div id="message-board-message">
+          Connecting...
+        </div>
+      </div>
+
+      <div id="status-page"></div>
+
+      <div id="updated">
+        Last updated <span id="updated-time"></span>
+      </div>
+    </main>
+
+    <template id="template-status">
+      <div class="status-row">
+        <div class="status-main">
+          <div>
+            <div class="status-name"></div>
+            <div class="status-description"></div>
+          </div>
+
+          <div class="status-indicator"></div>
+        </div>
+      </div>
+    </template>
+
+    <template id="template-history">
+      <div class="status-row">
+        <div class="status-main">
+          <div>
+            <div class="status-name"></div>
+            <div class="status-description"></div>
+          </div>
+
+          <div class="status-indicator"></div>
+        </div>
+
+        <div class="history" role="img"></div>
+
+        <div class="time-axis"></div>
+      </div>
+    </template>
+
+    <template id="template-latency">
+      <div class="status-row">
+        <div class="status-main">
+          <div>
+            <div class="status-name"></div>
+            <div class="status-description"></div>
+          </div>
+
+          <div class="status-indicator"></div>
+        </div>
+
+        <div class="latency">
+          <div class="latency-chart" role="img"></div>
+
+          <div class="latency-axis"></div>
+
+          <div class="latency-label"></div>
+        </div>
+      </div>
+    </template>
+
+    <script>
+      const TIME_FORMAT = {
+        hour: "2-digit",
+        minute: "2-digit",
+      };
+
+      const STATUS_META = {
+        operational: {
+          label: "Operational",
+          overallTitle: "All systems operational",
+          overallMessage: "No known issues are currently affecting our services.",
+        },
+
+        degraded: {
+          label: "Degraded",
+          overallTitle: "Some systems are degraded",
+          overallMessage: "One or more services are experiencing degraded performance.",
+        },
+
+        maintaining: {
+          label: "Under maintenance",
+          overallTitle: "Maintenance in progress",
+          overallMessage: "One or more services are currently undergoing maintenance.",
+        },
+
+        not_operational: {
+          label: "Not operational",
+          overallTitle: "Service disruption",
+          overallMessage: "One or more services are currently unavailable.",
+        },
+      };
+
+      function formatTime(value) {
+        return new Date(value).toLocaleTimeString(undefined, TIME_FORMAT);
+      }
+
+      function formatStatus(status) {
+        return STATUS_META[status]?.label || "Unknown";
+      }
+
+      function getStatusClass(status) {
+        return status.replaceAll("_", "-");
+      }
+
+      function renderStatus(element, status) {
+        element.textContent = formatStatus(status);
+        element.className = `status-indicator ${getStatusClass(status)}`;
+      }
+
+      function getAxisIndexes(length) {
+        if (length === 0) {
+          return [];
+        }
+
+        if (length === 1) {
+          return [0];
+        }
+
+        if (length === 2) {
+          return [0, 1];
+        }
+
+        return [
+          0,
+          Math.floor((length - 1) / 2),
+          length - 1,
+        ];
+      }
+
+      function renderHistory(container, axis, history = []) {
+        container.replaceChildren();
+        axis.replaceChildren();
+
+        if (!history.length) {
+          return;
+        }
+
+        for (const point of history) {
+          const bar = document.createElement("div");
+
+          const statusText = point.status.replaceAll("_", " ");
+
+          bar.className = `history-bar ${getStatusClass(point.status)}`;
+
+          bar.title = `${formatTime(point.time)} — ${statusText}`;
+
+          bar.setAttribute(
+            "aria-label",
+            `${formatTime(point.time)} — ${statusText}`
+          );
+
+          container.appendChild(bar);
+        }
+
+        for (const index of getAxisIndexes(history.length)) {
+          const label = document.createElement("span");
+
+          label.textContent = formatTime(history[index].time);
+
+          axis.appendChild(label);
+        }
+      }
+
+      function renderLatency(
+        container,
+        axis,
+        values = [],
+        unit = "ms"
+      ) {
+        container.replaceChildren();
+        axis.replaceChildren();
+
+        if (!values.length) {
+          return;
+        }
+
+        const max = Math.max(
+          100,
+          ...values.map((point) => point.value)
+        );
+
+        for (const point of values) {
+          const bar = document.createElement("div");
+
+          const height = Math.max(
+            8,
+            (point.value / max) * 100
+          );
+
+          bar.className = "latency-bar";
+          bar.style.height = `${height}%`;
+
+          bar.title =
+            `${formatTime(point.time)} — ` +
+            `${point.value}${unit}`;
+
+          bar.setAttribute(
+            "aria-label",
+            `${formatTime(point.time)} — ` +
+            `${point.value}${unit}`
+          );
+
+          container.appendChild(bar);
+        }
+
+        for (const index of getAxisIndexes(values.length)) {
+          const label = document.createElement("span");
+
+          label.textContent = formatTime(values[index].time);
+
+          axis.appendChild(label);
+        }
+      }
+
+      function renderComponent(component) {
+        const template = document.getElementById(
+          `template-${component.type}`
+        );
+
+        if (!template) {
+          throw new Error(
+            `Unknown component type: ${component.type}`
+          );
+        }
+
+        const fragment = template.content.cloneNode(true);
+
+        fragment.querySelector(".status-name").textContent =
+          component.name;
+
+        fragment.querySelector(".status-description").textContent =
+          component.description || "";
+
+        renderStatus(
+          fragment.querySelector(".status-indicator"),
+          component.status
+        );
+
+        if (component.type === "history") {
+          renderHistory(
+            fragment.querySelector(".history"),
+            fragment.querySelector(".time-axis"),
+            component.history
+          );
+        }
+
+        if (component.type === "latency") {
+          renderLatency(
+            fragment.querySelector(".latency-chart"),
+            fragment.querySelector(".latency-axis"),
+            component.latency,
+            component.latencyUnit
+          );
+
+          fragment.querySelector(".latency-label").textContent =
+            `Response latency (${component.latencyUnit || "ms"})`;
+        }
+
+        return fragment;
+      }
+
+      function getOverallStatus(data) {
+        const statuses = [];
+
+        for (const group of data.groups || []) {
+          for (const component of group.components || []) {
+            if (component.status) {
+              statuses.push(component.status);
+            }
+          }
+        }
+
+        if (statuses.includes("not_operational")) {
+          return "not_operational";
+        }
+
+        if (statuses.includes("degraded")) {
+          return "degraded";
+        }
+
+        if (statuses.includes("maintaining")) {
+          return "maintaining";
+        }
+
+        return "operational";
+      }
+
+      function renderOverallStatus(data) {
+        const status = getOverallStatus(data);
+        const meta = STATUS_META[status];
+
+        const element = document.getElementById("overall-status");
+
+        element.className =
+          `overall-status ${getStatusClass(status)}`;
+
+        element.querySelector(
+          "#overall-status-title"
+        ).textContent = meta.overallTitle;
+
+        element.querySelector(
+          "#overall-status-message"
+        ).textContent = meta.overallMessage;
+      }
+
+      function renderStatusPage(data) {
+        const title = document.getElementById("status-title-h1");
+        title.innerHTML = data.title;
+        document.title = data.title;
+
+        const message = document.getElementById("message-board-message");
+        message.innerHTML = data.message;
+
+        const page = document.getElementById("status-page");
+
+        page.replaceChildren();
+
+        renderOverallStatus(data);
+
+        for (const group of data.groups || []) {
+          const section = document.createElement("section");
+
+          section.className = "status-group";
+
+          const header = document.createElement("header");
+
+          header.className = "status-header";
+          header.textContent = group.name;
+
+          section.appendChild(header);
+
+          for (const component of group.components || []) {
+            section.appendChild(
+              renderComponent(component)
+            );
+          }
+
+          page.appendChild(section);
+        }
+
+        document.getElementById(
+          "updated-time"
+        ).textContent = formatTime(new Date());
+      }
+
+      function connectStatusWebSocket(onData) {
+        let socket;
+        let reconnectTimer;
+        let reconnectDelay = 1000;
+
+        function connect() {
+          const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+          const url = `${protocol}//${location.host}/ws`;
+
+          socket = new WebSocket(url);
+
+          socket.addEventListener("open", () => {
+            console.log("Status WebSocket connected");
+
+            // Reset the delay after a successful connection.
+            reconnectDelay = 1000;
+          });
+
+          socket.addEventListener("message", (event) => {
+            try {
+              const data = JSON.parse(event.data);
+
+              onData(data);
+            } catch (error) {
+              console.error("Invalid status data:", error);
+            }
+          });
+
+          socket.addEventListener("close", () => {
+            console.log("Status WebSocket disconnected");
+
+            scheduleReconnect();
+          });
+
+          socket.addEventListener("error", (error) => {
+            console.error("Status WebSocket error:", error);
+
+            // The close event normally follows an error,
+            // so reconnecting here would cause duplicate attempts.
+          });
+        }
+
+        function scheduleReconnect() {
+          if (reconnectTimer) {
+            return;
+          }
+
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+
+            connect();
+
+            // Exponential backoff, capped at 30 seconds.
+            reconnectDelay = Math.min(
+              reconnectDelay * 2,
+              30_000
+            );
+          }, reconnectDelay);
+        }
+
+        connect();
+
+        return {
+          close() {
+            clearTimeout(reconnectTimer);
+
+            reconnectTimer = null;
+
+            if (socket) {
+              socket.close();
+            }
+          },
+        };
+      }
+
+      const connection = connectStatusWebSocket((data) => {
+        renderStatusPage(data);
+      });
+    </script>
+  </body>
+</html>
