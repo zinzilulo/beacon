@@ -2,6 +2,8 @@
 
 Beacon is a delightfully simple status page and service monitor.
 
+![Beacon status page](./assets/screenshot.png)
+
 ## Configure
 
 Beacon is configured with a TOML file.
