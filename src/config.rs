@@ -12,6 +12,7 @@ pub struct MonitorEntry {
     pub interval: Duration,
     pub history_limit: usize,
     pub db_limit: usize,
+    pub notify: Vec<u32>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -20,6 +21,9 @@ pub struct Config {
     pub title: String,
     pub message: String,
     pub groups: Vec<GroupConfig>,
+
+    #[serde(default)]
+    pub notifications: Vec<NotificationConfig>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -42,6 +46,9 @@ pub enum MonitorConfig {
         db_limit: usize,
 
         #[serde(default)]
+        notify: Vec<u32>,
+
+        #[serde(default)]
         headers: HashMap<String, String>,
     },
 
@@ -56,6 +63,9 @@ pub enum MonitorConfig {
         db_limit: usize,
 
         #[serde(default)]
+        notify: Vec<u32>,
+
+        #[serde(default)]
         headers: HashMap<String, String>,
     },
 
@@ -68,6 +78,9 @@ pub enum MonitorConfig {
         interval_seconds: u64,
         history_limit: usize,
         db_limit: usize,
+
+        #[serde(default)]
+        notify: Vec<u32>,
     },
 
     #[serde(rename = "http_json")]
@@ -83,6 +96,20 @@ pub enum MonitorConfig {
         expected: Value,
 
         #[serde(default)]
+        notify: Vec<u32>,
+
+        #[serde(default)]
         headers: HashMap<String, String>,
+    },
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type")]
+pub enum NotificationConfig {
+    #[serde(rename = "telegram")]
+    Telegram {
+        id: u32,
+        token: String,
+        chat_id: String,
     },
 }

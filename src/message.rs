@@ -53,3 +53,12 @@ pub enum MonitorResult {
 
     Latency { status: StatusKind, value: u32 },
 }
+
+impl MonitorResult {
+    pub fn status(&self) -> StatusKind {
+        match self {
+            MonitorResult::Status(status) => *status,
+            MonitorResult::Latency { status, .. } => *status,
+        }
+    }
+}

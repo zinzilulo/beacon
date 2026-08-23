@@ -3,6 +3,8 @@ mod database;
 mod message;
 mod monitor;
 mod monitor_impl;
+mod notification_impl;
+mod notify;
 mod snapshot;
 
 use anyhow::Result;
@@ -32,6 +34,7 @@ use crate::{
     message::{HistoryPoint, LatencyPoint, MonitorResult, StatusKind},
     monitor::{MonitorRegistry, build_monitor_registry},
     monitor_impl::monitor_info,
+    notify::{NotificationRegistry, build_notification_registry},
     snapshot::{MonitorState, build_snapshot},
 };
 
@@ -43,6 +46,7 @@ pub struct AppState {
     updates: watch::Sender<u64>,
     database: Database,
     monitor_registry: MonitorRegistry,
+    notification_providers_registry: NotificationRegistry,
 }
 
 pub fn build_state(config: &Config) -> Result<AppState> {
@@ -55,7 +59,7 @@ pub fn build_state(config: &Config) -> Result<AppState> {
 
     for group in &config.groups {
         for monitor_config in &group.monitors {
-            let (id, name, description, interval, history_limit, db_limit) =
+            let (id, name, description, interval, history_limit, db_limit, notify) =
                 monitor_info(monitor_config);
 
             entries.push(MonitorEntry {
@@ -66,6 +70,7 @@ pub fn build_state(config: &Config) -> Result<AppState> {
                 interval,
                 history_limit,
                 db_limit,
+                notify,
             });
         }
     }
@@ -84,6 +89,7 @@ pub fn build_state(config: &Config) -> Result<AppState> {
         updates,
         database,
         monitor_registry: build_monitor_registry(config)?,
+        notification_providers_registry: build_notification_registry(config.notifications.clone())?,
     })
 }
 
@@ -197,7 +203,7 @@ impl AppState {
 
         let time = now.to_rfc3339();
 
-        let _previous = {
+        let previous = {
             let mut states = self.states.write().await;
 
             let state = states.get_mut(&entry.id);
@@ -280,9 +286,39 @@ impl AppState {
             }
         };
 
+        self.notify(entry, previous, result).await;
+
         let current = *self.updates.borrow();
         let _ = self.updates.send(current.wrapping_add(1));
 
         Ok(())
+    }
+
+    async fn notify(
+        &self,
+        entry: &MonitorEntry,
+        previous: Option<MonitorResult>,
+        current: MonitorResult,
+    ) {
+        if previous.as_ref().map(MonitorResult::status) == Some(current.status()) {
+            return;
+        }
+
+        for provider_id in &entry.notify {
+            let Some(provider) = self.notification_providers_registry.get(*provider_id) else {
+                eprintln!(
+                    "monitor '{}' references unknown notification provider {}",
+                    entry.name, provider_id
+                );
+                continue;
+            };
+
+            if let Err(error) = provider.notify(entry, previous, current).await {
+                eprintln!(
+                    "notification provider {} failed for monitor '{}': {error}",
+                    provider_id, entry.name
+                );
+            }
+        }
     }
 }

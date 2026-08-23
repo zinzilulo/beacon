@@ -16,7 +16,7 @@ fn expected_to_json(value: &toml::Value) -> Result<serde_json::Value> {
 
 macro_rules! monitor_info {
     ($($variant:ident),+ $(,)?) => {
-        pub fn monitor_info(config: &MonitorConfig) -> (u32, String, String, Duration, usize, usize) {
+        pub fn monitor_info(config: &MonitorConfig) -> (u32, String, String, Duration, usize, usize, Vec<u32>) {
             match config {
                 $(
                     MonitorConfig::$variant {
@@ -26,6 +26,7 @@ macro_rules! monitor_info {
                         interval_seconds,
                         history_limit,
                         db_limit,
+                        notify,
                         ..
                     }
                 )|+ => (
@@ -35,6 +36,7 @@ macro_rules! monitor_info {
                     Duration::from_secs(*interval_seconds),
                     *history_limit,
                     *db_limit,
+                    notify.clone(),
                 ),
             }
         }
