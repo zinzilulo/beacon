@@ -11,6 +11,12 @@ database = "monitor.db"
 title = "Status"
 message = "Check back here for updates about incidents, maintenance, or degraded performance."
 
+[[notifications]]
+type = "telegram"
+id = 1
+token = "BOT_TOKEN"
+chat_id = "CHAT_ID"
+
 [[groups]]
 name = "Web"
 
@@ -23,6 +29,7 @@ url = "https://example.com"
 interval_seconds = 30
 history_limit = 100
 db_limit = 1000
+notify = [1]
 
 [[groups.monitors]]
 type = "latency"
@@ -33,6 +40,7 @@ url = "https://example.com"
 interval_seconds = 30
 history_limit = 100
 db_limit = 1000
+notify = [1]
 
 [[groups.monitors]]
 type = "http_json"
@@ -45,9 +53,8 @@ history_limit = 100
 db_limit = 1000
 query = "/state/status/running"
 expected = true
-
-[groups.monitors.headers]
-Authorization = "Bearer Token"
+notify = [1]
+headers = { Authorization = "Bearer Token" }
 
 [[groups]]
 name = "Docker"
@@ -61,6 +68,7 @@ container = "my-web-container"
 interval_seconds = 30
 history_limit = 100
 db_limit = 1000
+notify = [1]
 ```
 
 ### Groups
@@ -99,6 +107,37 @@ history_limit = 100
 db_limit = 1000
 ```
 
+### Notifications
+
+Beacon can send notifications when a monitor's status changes.
+
+Notification providers are configured separately and referenced by ID from individual monitors:
+
+```toml
+[[notifications]]
+type = "telegram"
+id = 1
+token = "BOT_TOKEN"
+chat_id = "CHAT_ID"
+```
+
+A monitor can reference one or more notification providers:
+
+```toml
+[[groups.monitors]]
+type = "health"
+id = 1
+name = "Website"
+description = "Website health"
+url = "https://example.com"
+interval_seconds = 30
+history_limit = 100
+db_limit = 1000
+notify = [1]
+```
+
+Notifications are sent when the monitor's status changes. For latency monitors, the notification also includes the measured latency.
+
 ## WebSocket
 
 The status page receives monitor updates through a WebSocket connection at `/ws`.
@@ -109,9 +148,13 @@ The server sends a JSON snapshot when a client connects and whenever a monitor u
 
 ## Extend
 
-Beacon monitors are implemented through the `Monitor` trait. To add a new monitor type, add a corresponding configuration variant and implementation.
+Beacon monitors are implemented through the `Monitor` trait. Notification providers are implemented through the `NotificationProvider` trait.
 
-### Configuration
+### Add a monitor
+
+To add a new monitor type, add a corresponding configuration variant and implementation.
+
+#### Configuration
 
 Add a variant to `MonitorConfig`:
 
@@ -131,11 +174,14 @@ pub enum MonitorConfig {
         interval_seconds: u64,
         history_limit: usize,
         db_limit: usize,
+
+        #[serde(default)]
+        notify: Vec<u32>,
     },
 }
 ```
 
-### Monitor metadata
+#### Monitor metadata
 
 Add the new variant to `monitor_info`:
 
@@ -145,7 +191,7 @@ Add the new variant to `monitor_info`:
 monitor_info!(..., Custom);
 ```
 
-### Build the monitor
+#### Build the monitor
 
 Add the new monitor to `build_monitor`:
 
@@ -160,7 +206,7 @@ pub fn build_monitor(config: &MonitorConfig) -> Result<Box<dyn Monitor>> {
 }
 ```
 
-### Implement the monitor
+#### Implement the monitor
 
 Create the monitor implementation:
 
@@ -182,7 +228,109 @@ impl Monitor for CustomMonitor {
 }
 ```
 
-The implementation should perform one check when `pull` is called and return the result using the same `MonitorFuture` type as the other monitor implementations.
+The implementation should perform one check when `pull` is called and return the result using the same `MonitorFuture` type as the other monitors.
+
+### Add a notification provider
+
+Notification providers are implemented through the `NotificationProvider` trait. To add a new provider, add a corresponding configuration variant, metadata, and provider implementation.
+
+#### Configuration
+
+Add a variant to `NotificationConfig`:
+
+```rust
+// config.rs
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type")]
+pub enum NotificationConfig {
+    // ...
+    #[serde(rename = "custom")]
+    Custom {
+        id: u32,
+        // Provider-specific configuration.
+    },
+}
+```
+
+Providers are referenced by ID from monitors:
+
+```toml
+[[notifications]]
+type = "custom"
+id = 2
+```
+
+```toml
+[[groups.monitors]]
+type = "health"
+id = 1
+name = "Website"
+description = "Website health"
+url = "https://example.com"
+interval_seconds = 30
+history_limit = 100
+db_limit = 1000
+notify = [2]
+```
+
+#### Provider metadata
+
+Add the new variant to `notification_info`:
+
+```rust
+// notification_impl.rs
+
+notification_info!(Telegram, Custom);
+```
+
+#### Build the provider
+
+Add the provider to `build_notification_provider`:
+
+```rust
+pub fn build_notification_provider(
+    config: &NotificationConfig,
+) -> Result<Arc<dyn NotificationProvider>> {
+    match config {
+        // ...
+        NotificationConfig::Custom { .. } => {
+            Ok(Arc::new(CustomNotificationProvider::new(/* ... */)))
+        }
+    }
+}
+```
+
+#### Implement the provider
+
+Create the provider implementation:
+
+```rust
+struct CustomNotificationProvider {
+    // Provider-specific state.
+}
+
+impl CustomNotificationProvider {
+    fn new(/* ... */) -> Self {
+        Self {
+            // ...
+        }
+    }
+}
+
+impl NotificationProvider for CustomNotificationProvider {
+    fn notify(
+        &self,
+        monitor: &MonitorEntry,
+        previous: Option<MonitorResult>,
+        current: MonitorResult,
+    ) -> NotificationFuture {
+        // Send the notification.
+    }
+}
+```
+
+The implementation should send one notification when `notify` is called and return the result using the same `NotificationFuture` type as the other providers.
 
 ## License
 
