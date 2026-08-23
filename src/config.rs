@@ -1,6 +1,18 @@
 use serde::Deserialize;
 use std::collections::HashMap;
+use tokio::time::Duration;
 use toml::Value;
+
+#[derive(Clone)]
+pub struct MonitorEntry {
+    pub id: u32,
+    pub group: String,
+    pub name: String,
+    pub description: String,
+    pub interval: Duration,
+    pub history_limit: usize,
+    pub db_limit: usize,
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Config {

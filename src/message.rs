@@ -47,7 +47,7 @@ pub struct Status {
     pub status: StatusKind,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub enum MonitorResult {
     Status(StatusKind),
 
